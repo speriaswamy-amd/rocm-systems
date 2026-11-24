@@ -1496,6 +1496,7 @@ TEST(VfioTargetGrants, Gfx12GartPeerReadWriteUsesFabricWithStockPageTableWalks) 
   auto access = vm.snapshot_pinned(handle);
   ASSERT_TRUE(access.has_value());
 
+  ASSERT_TRUE(endpoint->enable_effect_trace(1));
   std::array<std::byte, 4> read{};
   rocjitsu::amdgpu::VmTransferToken token;
   std::size_t completed = 0;
@@ -1510,10 +1511,12 @@ TEST(VfioTargetGrants, Gfx12GartPeerReadWriteUsesFabricWithStockPageTableWalks) 
   }
   ASSERT_EQ(completed, read.size());
   EXPECT_EQ(read, peer_data);
-  const auto completed_read = token.take_completed_read();
-  ASSERT_TRUE(completed_read.has_value());
-  EXPECT_TRUE(completed_read->stamp.covers(pair.owner().backing_id(), kFdOffset + kOwnerOffset,
-                                           read.size()));
+  const auto effects = endpoint->diagnostics().committed_effects;
+  ASSERT_EQ(effects.size(), 1u);
+  EXPECT_EQ(effects.front().backing_id, pair.owner().backing_id());
+  EXPECT_EQ(effects.front().backing_offset, kFdOffset + kOwnerOffset);
+  EXPECT_EQ(effects.front().bytes, read.size());
+  EXPECT_FALSE(effects.front().write);
   EXPECT_EQ(endpoint->diagnostics().effects, 1u);
 
   constexpr std::array<std::byte, 4> replacement{std::byte{0x01}, std::byte{0x02}, std::byte{0x03},
