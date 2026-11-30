@@ -5,6 +5,7 @@
 
 #include "rocjitsu/vm/canonical_backing_id.h"
 
+#include "util/host_target.h"
 #include "util/log.h"
 #include "util/shared_memory.h"
 
@@ -39,7 +40,7 @@ VramStore::VramStore(const std::string &name, uint64_t bytes, uint64_t aperture_
     return;
   }
 
-#ifdef __x86_64__
+#if RJ_HOST_ARCH_X86_64
   void *mapped = ::mmap(nullptr, aperture_bytes_, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, 0);
   if (mapped == MAP_FAILED) {
     util::Logger::warn(std::format("{}: cannot map the video memory aperture", name));
@@ -64,7 +65,7 @@ VramStore::VramStore(const std::string &name, uint64_t bytes, uint64_t aperture_
     fd_ = -1;
     return;
   }
-#endif // __x86_64__
+#endif // RJ_HOST_ARCH_X86_64
   backing_id_ = allocate_canonical_backing_id();
 }
 
